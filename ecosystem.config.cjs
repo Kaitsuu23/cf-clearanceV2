@@ -21,7 +21,9 @@ module.exports = {
         BYPASS_RATE_LIMIT_MAX: '10',
         CORS_ORIGIN: '*',
         BROWSER_CHANNEL: 'chromium',
-        CHROME_PATH: '/home/andhika/.cache/puppeteer/chrome/linux-158.0.8127.91/chrome-linux64/chrome',
+        // patchright auto-detect dari ~/.cache/ms-playwright/chromium-1260/
+        // Set eksplisit kalau auto-detect gagal:
+        // CHROME_PATH: '/home/andhika/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',
         BROWSER_HEADLESS: 'false',
         BYPASS_TIMEOUT_MS: '60000',
         CHALLENGE_SETTLE_MS: '3000',
