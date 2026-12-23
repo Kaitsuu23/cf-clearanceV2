@@ -25,7 +25,7 @@ module.exports = {
         // Set eksplisit kalau auto-detect gagal:
         // CHROME_PATH: '/home/andhika/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',
         BROWSER_HEADLESS: 'false',
-        BYPASS_TIMEOUT_MS: '60000',
+        BYPASS_TIMEOUT_MS: '90000',
         CHALLENGE_SETTLE_MS: '3000',
         BROWSER_MAX_CONTEXTS: '3',
         SESSION_TTL_MS: '1500000',

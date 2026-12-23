@@ -43,7 +43,7 @@ const LAUNCH_ARGS = [
   '--disable-backgrounding-occluded-windows',
   '--disable-renderer-backgrounding',
   '--window-size=1280,720',
-  ...(isLinux ? ['--disable-gpu', '--no-zygote'] : []),
+  ...(isLinux ? ['--disable-gpu'] : []),
 ];
 
 const launchBrowser = async () => {
