@@ -62,7 +62,7 @@ Server berjalan di `http://localhost:3001` (default).
 | `BYPASS_TIMEOUT_MS` | `60000` | Timeout solve (ms). |
 | `CHALLENGE_SETTLE_MS` | `3000` | Jeda setelah challenge clear. |
 | `BROWSER_MAX_CONTEXTS` | `3` | Maks context concurrent. Lebih → `503 BROWSER_AT_CAPACITY`. |
-| `SESSION_TTL_MS` | `1680000` | TTL cache session (ms) = 28 menit. |
+| `SESSION_TTL_MS` | `1500000` | TTL cache session (ms) = 25 menit. |
 | `BLOCK_RESOURCES` | `true` | Blok `image`/`media`/`font` agar load lebih cepat. |
 | `SOLVER_POLL_MS` | `250` | Interval polling `cf_clearance`/token. |
 

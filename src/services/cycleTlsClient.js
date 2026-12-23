@@ -9,6 +9,8 @@
  * JA3 diambil dari Chrome versi terbaru (match dengan Chromium patchright).
  */
 import initCycleTLS from 'cycletls';
+import { createGunzip, createInflate, createBrotliDecompress } from 'node:zlib';
+import { Readable } from 'node:stream';
 import { AppError } from '../utils/AppError.js';
 import { logger } from '../utils/logger.js';
 
@@ -84,6 +86,33 @@ const buildCfHeaders = (userAgent = '', extraHeaders = {}) => {
 };
 
 /**
+ * Ambil header case-insensitive (CycleTLS v2 mengembalikan key berkapital, mis. "Content-Encoding").
+ */
+const getHeader = (headers, name) => {
+  if (!headers) return '';
+  const key = Object.keys(headers).find((k) => k.toLowerCase() === name.toLowerCase());
+  if (!key) return '';
+  const value = headers[key];
+  return Array.isArray(value) ? value[0] || '' : String(value || '');
+};
+
+/**
+ * Decompress Buffer menggunakan stream zlib.
+ */
+const streamDecompress = (buffer, decompressor) =>
+  new Promise((resolve, reject) => {
+    const chunks = [];
+    const readable = new Readable();
+    readable.push(buffer);
+    readable.push(null);
+    readable
+      .pipe(decompressor)
+      .on('data', (chunk) => chunks.push(chunk))
+      .on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')))
+      .on('error', reject);
+  });
+
+/**
  * Kirim HTTP request pakai session cookies + TLS fingerprint Chrome.
  *
  * @param {string} url
@@ -128,6 +157,8 @@ export const fetchWithSession = async (url, {
     userAgent: userAgent || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     headers: mergedHeaders,
     body: typeof body === 'object' ? JSON.stringify(body) : (body || ''),
+    // Raw buffer supaya body terkompresi tidak rusak saat didecode sebagai UTF-8
+    responseType: 'arraybuffer',
   };
 
   let response;
@@ -146,13 +177,53 @@ export const fetchWithSession = async (url, {
   if (response.status === 0) {
     logger.warn('CycleTLS returned status 0 (network/TLS/redirect error)', {
       url,
-      bodyPreview: typeof response.body === 'string' ? response.body.slice(0, 200) : '',
+      bodyPreview: typeof (response.data ?? response.body) === 'string'
+        ? String(response.data ?? response.body).slice(0, 200)
+        : '',
     });
+  }
+
+  // CycleTLS v2 mengembalikan payload di `response.data` (bukan `response.body`).
+  // Fallback ke `.body` untuk kompatibilitas versi lama.
+  const rawData = response.data !== undefined ? response.data : response.body;
+  let buffer = null;
+  if (Buffer.isBuffer(rawData)) {
+    buffer = rawData;
+  } else if (rawData instanceof ArrayBuffer) {
+    buffer = Buffer.from(rawData);
+  } else if (ArrayBuffer.isView(rawData)) {
+    buffer = Buffer.from(rawData.buffer, rawData.byteOffset, rawData.byteLength);
+  }
+
+  let responseBody = '';
+  if (buffer) {
+    if (buffer.length > 0) {
+      const encoding = getHeader(response.headers, 'content-encoding').toLowerCase();
+      // Deteksi magic bytes gzip kalau header tidak tersedia
+      const isGzipMagic = buffer[0] === 0x1f && buffer[1] === 0x8b;
+      try {
+        if (encoding === 'gzip' || encoding === 'x-gzip' || (!encoding && isGzipMagic)) {
+          responseBody = await streamDecompress(buffer, createGunzip());
+        } else if (encoding === 'deflate') {
+          responseBody = await streamDecompress(buffer, createInflate());
+        } else if (encoding === 'br') {
+          responseBody = await streamDecompress(buffer, createBrotliDecompress());
+        } else {
+          responseBody = buffer.toString('utf-8');
+        }
+      } catch {
+        responseBody = buffer.toString('utf-8');
+      }
+    }
+  } else if (typeof rawData === 'string') {
+    responseBody = rawData;
+  } else if (rawData && typeof rawData === 'object') {
+    responseBody = JSON.stringify(rawData);
   }
 
   return {
     status: response.status,
-    body: response.body,
+    body: responseBody || '',
     headers: response.headers || {},
   };
 };

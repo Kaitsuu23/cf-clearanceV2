@@ -37,6 +37,6 @@ export const env = {
   blockResources: process.env.BLOCK_RESOURCES !== 'false',
   solverPollMs: parsePositiveInt(process.env.SOLVER_POLL_MS, 250),
 
-  // Session cache — TTL default 28 menit
-  sessionTtlMs: parsePositiveInt(process.env.SESSION_TTL_MS, 28 * 60 * 1000),
+  // Session cache — TTL default 25 menit
+  sessionTtlMs: parsePositiveInt(process.env.SESSION_TTL_MS, 25 * 60 * 1000),
 };
