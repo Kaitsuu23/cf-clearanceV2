@@ -5,8 +5,6 @@ module.exports = {
     {
       name: 'cf-clearance-v2',
       script: 'src/server.js',
-      interpreter: 'xvfb-run',
-      interpreter_args: '-a --server-args="-screen 0 1280x720x24"',
       cwd: '/home/andhika/cf-clearanceV2',
       instances: 1, // WAJIB 1 — browser pool in-memory
       exec_mode: 'fork',
@@ -14,6 +12,7 @@ module.exports = {
       max_memory_restart: '600M',
       env: {
         NODE_ENV: 'production',
+        DISPLAY: ':99',
         PORT: '3003',
         APP_NAME: 'cf-clearance-api',
         RATE_LIMIT_WINDOW_MS: '60000',
