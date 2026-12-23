@@ -20,7 +20,7 @@ module.exports = {
         BYPASS_RATE_LIMIT_WINDOW_MS: '60000',
         BYPASS_RATE_LIMIT_MAX: '10',
         CORS_ORIGIN: '*',
-        BROWSER_CHANNEL: 'chrome',
+        BROWSER_CHANNEL: 'chromium',
         BROWSER_HEADLESS: 'false',
         BYPASS_TIMEOUT_MS: '60000',
         CHALLENGE_SETTLE_MS: '3000',

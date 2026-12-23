@@ -25,7 +25,7 @@ export const env = {
   // Browser (patchright)
   // "chromium" = bundled Chromium (via npx patchright install chromium)
   // "chrome"   = system Google Chrome (lebih undetectable, perlu install manual)
-  browserChannel: process.env.BROWSER_CHANNEL || 'chrome',
+  browserChannel: process.env.BROWSER_CHANNEL || 'chronium',
   browserHeadless: process.env.BROWSER_HEADLESS === 'true', // default false
   chromePath: process.env.CHROME_PATH || undefined,
 
