@@ -5,6 +5,8 @@ module.exports = {
     {
       name: 'cf-clearance-v2',
       script: 'src/server.js',
+      interpreter: 'xvfb-run',
+      interpreter_args: '-a --server-args="-screen 0 1280x720x24"',
       cwd: '/home/andhika/cf-clearanceV2',
       instances: 1, // WAJIB 1 — browser pool in-memory
       exec_mode: 'fork',
@@ -19,7 +21,7 @@ module.exports = {
         BYPASS_RATE_LIMIT_WINDOW_MS: '60000',
         BYPASS_RATE_LIMIT_MAX: '10',
         CORS_ORIGIN: '*',
-        BROWSER_CHANNEL: 'chromium',
+        BROWSER_CHANNEL: 'chrome',
         BROWSER_HEADLESS: 'false',
         BYPASS_TIMEOUT_MS: '60000',
         CHALLENGE_SETTLE_MS: '3000',
