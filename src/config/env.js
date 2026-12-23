@@ -10,7 +10,7 @@ const parsePositiveInt = (value, fallback) => {
 export const env = {
   port: parsePositiveInt(process.env.PORT, 3003),
   nodeEnv: process.env.NODE_ENV || 'development',
-  appName: process.env.APP_NAME || 'cf-clearance-api',
+  appName: process.env.APP_NAME || 'cf-clearance-v2',
 
   // Rate limiter — general
   rateLimitWindowMs: parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 60000),
