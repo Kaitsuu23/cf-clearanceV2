@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>CF Clearance API v2 — Test Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f1f3f6;
+      --panel: #ffffff;
+      --line: #dfe3ea;
+      --line-soft: #eceff3;
+      --ink: #151a21;
+      --muted: #5c6674;
+      --accent: #3a4bef;
+      --accent-ink: #2b39c4;
+      --accent-soft: #eaecfe;
+      --green: #11805b;  --green-soft: #e1f4ec;
+      --red: #c23838;    --red-soft: #fbe8e8;
+      --amber: #94650a;  --amber-soft: #fcf0d3;
+      --code-bg: #12161d;
+      --code-ink: #d3dae5;
+      --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .spin { animation-duration: 2s !important; } }
+    body { margin: 0; font-family: var(--sans); font-size: 14px; line-height: 1.5; background: var(--bg); color: var(--ink); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+    code { font-family: var(--mono); font-size: 12px; background: var(--accent-soft); color: var(--accent-ink); padding: 1px 6px; border-radius: 5px; }
+
+    /* Header */
+    header { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+    .brand-mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; flex: none; }
+    .brand-mark svg { width: 17px; height: 17px; }
+    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -.01em; line-height: 1.15; }
+    .brand-sub { font-size: 12px; color: var(--muted); font-weight: 400; display: block; }
+    .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; padding: 4px 11px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; white-space: nowrap; }
+    .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #b3bac5; flex: none; }
+    .pill.live { color: var(--green); background: var(--green-soft); border-color: #bfe5d4; }
+    .pill.live::before { background: var(--green); }
+    .pill.warn { color: var(--amber); background: var(--amber-soft); border-color: #efd99b; }
+    #apiBadge { font-family: var(--mono); font-size: 11.5px; }
+
+    /* Layout */
+    .shell { max-width: 1180px; margin: 0 auto; padding: 28px 20px 24px; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 36px; }
+    .rail { position: sticky; top: 84px; align-self: start; }
+    .rail nav { display: flex; flex-direction: column; gap: 2px; }
+    .rail a { color: var(--muted); text-decoration: none; font-weight: 500; padding: 7px 12px; border-radius: 8px; border-left: 2px solid transparent; }
+    .rail a:hover { color: var(--ink); background: rgba(255,255,255,.7); }
+    .rail a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .rail .group { margin: 14px 12px 4px; font-size: 12px; color: #8a93a1; font-weight: 500; }
+    main { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+    section[id] { scroll-margin-top: 84px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+    .panel-head > div { min-width: 0; }
+    .card-title { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; letter-spacing: -.015em; margin: 0; }
+    .step { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; flex: none; }
+    .card-desc { font-size: 13.5px; color: var(--muted); line-height: 1.65; margin: 6px 0 0; max-width: 70ch; }
+    .card-desc b { color: var(--ink); font-weight: 600; }
+    .g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; gap: 18px; padding-top: 16px; }
+      .rail { position: sticky; top: 0; z-index: 15; margin: 0 -20px; padding: 8px 20px; background: rgba(241,243,246,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+      .rail nav { flex-direction: row; overflow-x: auto; gap: 4px; }
+      .rail a { white-space: nowrap; border-left: 0; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; }
+      .rail .group { display: none; }
+      header { position: static; }
+      section[id] { scroll-margin-top: 64px; }
+    }
+    @media (max-width: 760px) { .g2 { grid-template-columns: 1fr; gap: 18px; } .panel { padding: 18px; } }
+
+    /* Form */
+    .field-label, label.field-label { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); margin: 14px 0 6px; }
+    .field-label:first-child { margin-top: 0; }
+    input[type="text"], input[type="password"], input:not([type]), select { width: 100%; height: 40px; background: #fff; border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 0 12px; font-size: 13px; font-family: var(--mono); transition: border-color .12s, box-shadow .12s; }
+    select { font-family: var(--sans); font-size: 13.5px; }
+    input:hover, select:hover { border-color: #c3cad5; }
+    input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .check { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; cursor: pointer; font-size: 13px; color: var(--muted); }
+    .check input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; cursor: pointer; }
+    button { font-family: var(--sans); font-size: 13.5px; font-weight: 600; height: 40px; padding: 0 18px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; transition: background .12s, border-color .12s, color .12s; }
+    button:hover:not(:disabled) { background: var(--accent-ink); border-color: var(--accent-ink); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.block { width: 100%; margin-top: 16px; }
+    button.ghost { background: #fff; color: var(--accent-ink); border-color: var(--line); height: 34px; font-size: 12.5px; padding: 0 14px; }
+    button.ghost:hover:not(:disabled) { background: var(--accent-soft); border-color: #c9ceff; color: var(--accent-ink); }
+    button.sm { height: 28px; padding: 0 11px; font-size: 12px; font-weight: 500; background: var(--bg); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; }
+    button.sm:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-ink); border-color: #c9ceff; }
+    button.sm.danger { border-radius: 8px; height: 30px; background: #fff; color: var(--red); border-color: #efc4c4; font-weight: 600; }
+    button.sm.danger:hover:not(:disabled) { background: var(--red-soft); color: var(--red); border-color: #e6a3a3; }
+    .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
+    /* Status */
+    .status { font-size: 12.5px; font-family: var(--mono); margin-top: 12px; color: var(--muted); min-height: 18px; }
+    .status.ok { color: var(--green); } .status.err { color: var(--red); } .status.warn { color: var(--amber); }
+    .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid #cfd5df; border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 7px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .verdict { display: none; margin: 0 0 12px; padding: 11px 14px 11px 12px; border-radius: 10px; font-size: 13px; font-weight: 500; line-height: 1.5; gap: 10px; align-items: flex-start; }
+    .verdict.show { display: flex; }
+    .verdict.show::before { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; margin-top: 1px; }
+    .verdict.pass { background: var(--green-soft); color: #0b5f43; }
+    .verdict.pass::before { content: "✓"; background: var(--green); }
+    .verdict.fail { background: var(--red-soft); color: #8f2626; }
+    .verdict.fail::before { content: "✕"; background: var(--red); }
+    .verdict.warn { background: var(--amber-soft); color: #6f4a05; }
+    .verdict.warn::before { content: "!"; background: var(--amber); }
+    #wafVerdict.show, #srcVerdict.show { margin: 14px 0 0; }
+
+    /* Output */
+    pre { background: var(--code-bg); color: var(--code-ink); border-radius: 10px; padding: 14px 16px; font-family: var(--mono); font-size: 12px; line-height: 1.6; overflow: auto; max-height: 280px; white-space: pre-wrap; word-break: break-all; margin: 0; }
+    .panel > pre { margin-top: 18px; }
+    .out-label { font-size: 12.5px; font-weight: 600; margin: 0 0 6px; }
+    .out-label + pre { margin-top: 0; }
+    pre + .out-label { margin-top: 14px; }
+
+    /* Cookie table */
+    #cookieSummary { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 26px; }
+    table.t { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+    table.t th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding: 7px 10px; background: var(--bg); }
+    table.t th:first-child { border-radius: 8px 0 0 8px; } table.t th:last-child { border-radius: 0 8px 8px 0; }
+    table.t td { text-align: left; font-family: var(--mono); padding: 8px 10px; border-bottom: 1px solid var(--line-soft); word-break: break-all; vertical-align: top; }
+    table.t td:first-child { white-space: nowrap; }
+    .hl { color: var(--accent-ink); font-weight: 600; }
+
+    /* Sessions */
+    .session-list { display: flex; flex-direction: column; gap: 10px; }
+    .empty { font-size: 13px; color: var(--muted); padding: 22px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+    .session-card { background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 10px; padding: 12px 14px 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .session-card .origin { font-family: var(--mono); font-size: 13.5px; font-weight: 600; color: var(--ink); word-break: break-all; }
+    .session-card .meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .session-card .meta span { font-family: var(--mono); }
+    .session-card .side { display: flex; align-items: center; gap: 12px; }
+    .session-card .timer { font-size: 12px; font-family: var(--mono); font-weight: 500; padding: 3px 9px; border-radius: 999px; }
+    .session-card .timer.ok { color: var(--green); background: var(--green-soft); }
+    .session-card .timer.warn { color: var(--amber); background: var(--amber-soft); }
+
+    /* Footer */
+    footer { max-width: 1180px; margin: 0 auto; padding: 8px 20px 36px; color: var(--muted); font-size: 12.5px; }
+    footer b { color: var(--ink); font-family: var(--mono); font-weight: 500; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6L12 3z"/><path d="M8.7 12.2l2.5 2.5 4.3-4.6"/></svg>
+      </span>
+      <span class="brand-name">CF Clearance API <span style="font-size:11px;font-weight:500;color:var(--accent);background:var(--accent-soft);padding:1px 7px;border-radius:999px;vertical-align:middle">v2</span><span class="brand-sub">patchright + CycleTLS</span></span>
+    </div>
+    <span class="pill" id="apiBadge">—</span>
+    <span class="pill" id="browserBadge">browser: idle</span>
+    <span class="pill" id="sessionBadge">sessions: 0</span>
+  </header>
+
+  <div class="shell">
+    <aside class="rail">
+      <nav aria-label="Bagian halaman">
+        <a href="#waf">WAF Session</a>
+        <a href="#cache">Session Cache</a>
+        <a href="#fetch">Fetch</a>
+        <a href="#source">Page Source</a>
+        <a href="#turnstile">Turnstile</a>
+        <span class="group">Server</span>
+        <a href="#pool">Browser Pool</a>
+        <a href="#health">Health</a>
+      </nav>
+    </aside>
+
+    <main>
+
+      <!-- WAF SESSION -->
+      <section class="panel" id="waf">
+        <div class="panel-head">
+          <div>
+            <h2 class="card-title"><span class="step">1</span>WAF Session</h2>
+            <p class="card-desc">
+              Bypass Cloudflare menggunakan <b>patchright</b> (Playwright undetected), dapat <code>cf_clearance</code> + headers.
+              <b>Session di-cache otomatis per domain</b> — request berikutnya langsung pakai cache, tidak spawn browser lagi.
+              Session valid <b>28 menit</b>.
+            </p>
+          </div>
+        </div>
+        <div class="g2">
+          <div>
+            <label class="field-label" for="wafUrl">Target URL</label>
+            <input id="wafUrl" value="https://nopecha.com/demo/cloudflare" spellcheck="false" />
+            <div class="quick">
+              <button class="sm" onclick="set('wafUrl','https://nopecha.com/demo/cloudflare')">nopecha</button>
+              <button class="sm" onclick="set('wafUrl','https://01.apkomik.com/manga/')">apkomik</button>
+            </div>
+            <label class="check" for="wafForce">
+              <input type="checkbox" id="wafForce" />
+              <span>Force bypass (abaikan cache)</span>
+            </label>
+            <button class="block" id="wafBtn">Get WAF Session</button>
+            <div class="status" id="wafStatus">Idle.</div>
+          </div>
+          <div>
+            <span class="field-label">Cookies yang didapat</span>
+            <div id="cookieSummary">—</div>
+            <table class="t" id="cookieTable" style="display:none">
+              <thead><tr><th>Name</th><th>Domain</th><th>Value</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="verdict" id="wafVerdict"></div>
+        <pre id="wafResult">// response dari POST /api/waf-session</pre>
+      </section>
+
+      <!-- SESSION CACHE -->
+      <section class="panel" id="cache">
+        <div class="panel-head">
+          <div>
+            <h2 class="card-title">Session Cache</h2>
+            <p class="card-desc">Session aktif per domain. Klik <b>Invalidate</b> untuk hapus paksa.</p>
+          </div>
+          <button class="ghost" id="refreshSessionsBtn">Refresh</button>
+        </div>
+        <div id="sessionList" class="session-list">
+          <div class="empty">Belum ada session. Jalankan WAF Session dulu.</div>
+        </div>
+      </section>
+
+      <!-- FETCH -->
+      <section class="panel" id="fetch">
+        <div class="panel-head">
+          <div>
+            <h2 class="card-title"><span class="step">2</span>Fetch (Auto Session + CycleTLS)</h2>
+            <p class="card-desc">
+              Kirim request ke URL target menggunakan <b>CycleTLS</b> dengan TLS fingerprint Chrome (JA3) + cookie session CF.
+              <b>autoSession: on</b> → ambil session dari cache otomatis.
+              Kalau dapat <b>403</b>, session di-invalidate dan bypass ulang otomatis, lalu retry sekali.
+            </p>
+          </div>
+        </div>
+        <div class="g2">
+          <div>
+            <label class="field-label" for="fetchUrl">URL</label>
+            <input id="fetchUrl" value="https://nopecha.com/demo/cloudflare" spellcheck="false" />
+            <label class="field-label" for="fetchMethod">Method</label>
+            <select id="fetchMethod">
+              <option value="get">GET</option>
+              <option value="post">POST</option>
+              <option value="put">PUT</option>
+              <option value="patch">PATCH</option>
+              <option value="delete">DELETE</option>
+            </select>
+            <label class="check" for="fetchAutoSession">
+              <input type="checkbox" id="fetchAutoSession" checked />
+              <span>autoSession (pakai cache otomatis)</span>
+            </label>
+            <button class="block" id="fetchBtn">Fetch</button>
+            <div class="status" id="fetchStatus">Idle.</div>
+          </div>
+          <div>
+            <div class="verdict" id="fetchVerdict"></div>
+            <pre id="fetchResult">// response dari POST /api/fetch</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE SOURCE -->
+      <section class="panel" id="source">
+        <div class="panel-head">
+          <div>
+            <h2 class="card-title"><span class="step">3</span>Page Source</h2>
+            <p class="card-desc">Bypass + ambil HTML penuh dalam satu call. Cocok untuk scraping sekali pakai.</p>
+          </div>
+        </div>
+        <div class="g2">
+          <div>
+            <label class="field-label" for="srcUrl">Target URL</label>
+            <input id="srcUrl" value="https://nopecha.com/demo/cloudflare" spellcheck="false" />
+            <div class="quick">
+              <button class="sm" onclick="set('srcUrl','https://nopecha.com/demo/cloudflare')">nopecha</button>
+              <button class="sm" onclick="set('srcUrl','https://01.apkomik.com/manga/')">apkomik</button>
+            </div>
+            <button class="block" id="srcBtn">Get Page Source</button>
+            <div class="status" id="srcStatus">Idle.</div>
+            <div class="verdict" id="srcVerdict"></div>
+          </div>
+          <div>
+            <pre id="srcMeta">// meta</pre>
+            <div class="out-label" style="margin-top:14px">HTML Preview (500 char)</div>
+            <pre id="srcHtml" style="max-height:160px">// HTML</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TURNSTILE -->
+      <section class="panel" id="turnstile">
+        <div class="panel-head">
+          <div>
+            <h2 class="card-title"><span class="step">4</span>Turnstile Solver</h2>
+            <p class="card-desc">
+              Solve Cloudflare Turnstile, return <code>token</code> siap pakai.
+              <b>Token TTL ~300 detik</b> — gunakan segera, jangan di-cache.<br>
+              <b>Min</b>: inject widget minimal dengan sitekey, cepat ~5-15 detik. Butuh sitekey eksplisit.<br>
+              <b>Max</b>: buka halaman asli, extract sitekey otomatis, ~10-30 detik.
+            </p>
+          </div>
+        </div>
+        <div class="g2">
+          <div>
+            <label class="field-label" for="tsUrl">Target URL</label>
+            <input id="tsUrl" value="https://turnstile.zeroclover.io/" spellcheck="false" />
+            <div class="quick">
+              <button class="sm" onclick="set('tsUrl','https://turnstile.zeroclover.io/')">zeroclover</button>
+              <button class="sm" onclick="set('tsUrl','https://nopecha.com/demo/turnstile')">nopecha</button>
+            </div>
+            <label class="field-label" for="tsSitekey">Sitekey (wajib untuk Min, opsional untuk Max)</label>
+            <input id="tsSitekey" placeholder="0x4AAAAAAAEwzhD6pyKkgXC0" spellcheck="false" />
+            <div class="quick">
+              <button class="sm" onclick="set('tsSitekey','0x4AAAAAAAEwzhD6pyKkgXC0')">zeroclover key</button>
+              <button class="sm" onclick="set('tsSitekey','1x00000000000000000000AA')">test key (always pass)</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button id="tsMinBtn" style="flex:1">⚡ Turnstile Min</button>
+              <button id="tsMaxBtn" class="ghost" style="flex:1">🎯 Turnstile Max</button>
+            </div>
+            <div class="status" id="tsStatus">Idle.</div>
+            <div class="verdict" id="tsVerdict"></div>
+          </div>
+          <div>
+            <div class="out-label">Token Result</div>
+            <pre id="tsResult">// response dari POST /api/turnstile/min atau /max</pre>
+            <div id="tsTokenBox" style="display:none;margin-top:12px">
+              <div class="out-label">Token (copy untuk dipakai)</div>
+              <textarea id="tsTokenValue" rows="4" style="width:100%;background:#0d1119;border:1px solid #2a3040;color:#4ade80;border-radius:8px;padding:10px;font-family:var(--mono);font-size:11px;resize:vertical" readonly></textarea>
+              <div style="font-size:11px;color:var(--muted);margin-top:4px">⏱ Token valid ~300 detik dari waktu solve</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATUS / HEALTH -->
+      <div class="g2">
+        <section class="panel" id="pool">
+          <div class="panel-head" style="margin-bottom:0">
+            <h2 class="card-title">Browser Pool</h2>
+            <button class="ghost" id="statusBtn">Refresh</button>
+          </div>
+          <pre id="statusResult">// GET /api/status</pre>
+        </section>
+        <section class="panel" id="health">
+          <div class="panel-head" style="margin-bottom:0">
+            <h2 class="card-title">Health</h2>
+            <button class="ghost" id="healthBtn">Refresh</button>
+          </div>
+          <pre id="healthResult">// GET /api/health</pre>
+        </section>
+      </div>
+
+    </main>
+  </div>
+
+  <footer>CF Clearance API v2 — patchright (undetected Playwright) + CycleTLS — <b>localhost:3001</b></footer>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const API = window.location.origin;
+    $('apiBadge').textContent = API;
+
+    function set(id, v) { $(id).value = v; }
+
+    function setStatus(id, text, cls) {
+      $(id).className = 'status' + (cls ? ' ' + cls : '');
+      $(id).innerHTML = text;
+    }
+    function showJson(id, data) { $(id).textContent = JSON.stringify(data, null, 2); }
+    function setVerdict(id, pass, text) {
+      const v = $(id);
+      v.className = 'verdict show ' + (pass === null ? 'warn' : pass ? 'pass' : 'fail');
+      v.textContent = text;
+    }
+
+    async function apiFetch(path, options = {}) {
+      const res = await fetch(API + path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options,
+      });
+      const body = await res.json().catch(() => ({ raw: 'non-JSON' }));
+      if (!res.ok) throw body;
+      return body;
+    }
+
+    // Badge & session refresh
+    const refreshBadges = async () => {
+      try {
+        const r = await apiFetch('/api/status');
+        const s = r.data;
+        $('browserBadge').className = 'pill' + (s.browser.browserReady ? ' live' : '');
+        $('browserBadge').textContent = `browser: ${s.browser.browserReady ? 'ready' : 'idle'} ${s.browser.active}/${s.browser.max}`;
+        $('sessionBadge').className = 'pill' + (s.sessions.length > 0 ? ' live' : '');
+        $('sessionBadge').textContent = `sessions: ${s.sessions.length}`;
+        renderSessions(s.sessions);
+      } catch { /* silent */ }
+    };
+    refreshBadges();
+    setInterval(refreshBadges, 8000);
+
+    function renderSessions(sessions) {
+      const el = $('sessionList');
+      if (!sessions.length) {
+        el.innerHTML = '<div class="empty">Tidak ada session aktif.</div>';
+        return;
+      }
+      el.innerHTML = sessions.map(s => {
+        const ms = s.remainingMs;
+        const days  = Math.floor(ms / 86400000);
+        const hours = Math.floor((ms % 86400000) / 3600000);
+        const mins  = Math.floor((ms % 3600000) / 60000);
+        const label = days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+        const timerCls = ms > 20 * 60 * 1000 ? 'ok' : 'warn';
+        return `<div class="session-card">
+          <div>
+            <div class="origin">${s.origin}</div>
+            <div class="meta">
+              <span>id ${s.sessionId || '-'}</span>
+              <span>cached ${s.cachedAt.slice(11,19)}</span>
+              <span>${s.cookieCount} cookies</span>
+              <span>cf_clearance: ${s.hasCfClearance ? '✓ ada' : '✗ tidak ada'}</span>
+            </div>
+          </div>
+          <div class="side">
+            <span class="timer ${timerCls}">${label} left</span>
+            <button class="sm danger" onclick="invalidateOrigin('${s.origin}')">Invalidate</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function invalidateOrigin(origin) {
+      try {
+        await apiFetch('/api/session', { method: 'DELETE', body: JSON.stringify({ url: origin }) });
+        await refreshBadges();
+      } catch (err) { alert('Gagal invalidate: ' + (err?.error?.message || err)); }
+    }
+
+    $('refreshSessionsBtn').addEventListener('click', refreshBadges);
+
+    // WAF SESSION
+    $('wafBtn').addEventListener('click', async () => {
+      const url = $('wafUrl').value.trim();
+      const force = $('wafForce').checked;
+      if (!url) return setStatus('wafStatus', 'URL kosong.', 'err');
+
+      $('wafBtn').disabled = true;
+      $('wafVerdict').className = 'verdict';
+      $('wafResult').textContent = '// menunggu…';
+      setStatus('wafStatus', force
+        ? '<span class="spin"></span>Force bypass (abaikan cache)…'
+        : '<span class="spin"></span>Cek cache dulu, kalau miss → patchright bypass…');
+
+      const t0 = Date.now();
+      try {
+        const r = await apiFetch('/api/waf-session', {
+          method: 'POST',
+          body: JSON.stringify({ url, force })
+        });
+        const d = r.data;
+        const secs = ((Date.now() - t0) / 1000).toFixed(1);
+        const fromCache = d.fromCache === true;
+        const hasCf = d.cookies?.some(c => c.name === 'cf_clearance');
+
+        showJson('wafResult', d);
+        setVerdict('wafVerdict', hasCf,
+          hasCf
+            ? `${fromCache ? '(dari cache)' : '(bypass baru)'} cf_clearance didapat! ${d.cookies?.length} cookies · ${(d.solveTimeMs/1000).toFixed(1)}s`
+            : `Bypass selesai tapi tidak ada cf_clearance`
+        );
+        setStatus('wafStatus',
+          fromCache ? `Cache hit — ${secs}s` : `Bypass selesai — ${secs}s`, 'ok');
+        renderCookies(d.cookies);
+        await refreshBadges();
+      } catch (err) {
+        setStatus('wafStatus', err?.error?.message || 'Gagal', 'err');
+        showJson('wafResult', err);
+      }
+      $('wafBtn').disabled = false;
+    });
+
+    function renderCookies(cookies) {
+      if (!cookies?.length) { $('cookieSummary').textContent = '—'; return; }
+      const hasCf = cookies.some(c => c.name === 'cf_clearance');
+      $('cookieSummary').innerHTML = `${cookies.length} cookies &middot; cf_clearance: <span class="pill ${hasCf ? 'live' : 'warn'}">${hasCf ? 'ada' : 'tidak ada'}</span>`;
+      const tbody = $('cookieTable').querySelector('tbody');
+      tbody.innerHTML = '';
+      cookies.forEach(c => {
+        const tr = document.createElement('tr');
+        const hl = c.name === 'cf_clearance' ? ' class="hl"' : '';
+        tr.innerHTML = `<td${hl}>${c.name}</td><td>${c.domain || ''}</td><td>${String(c.value).slice(0,55)}${String(c.value).length > 55 ? '…' : ''}</td>`;
+        tbody.appendChild(tr);
+      });
+      $('cookieTable').style.display = 'table';
+    }
+
+    // FETCH
+    $('fetchBtn').addEventListener('click', async () => {
+      const url = $('fetchUrl').value.trim();
+      const autoSession = $('fetchAutoSession').checked;
+      if (!url) return setStatus('fetchStatus', 'URL kosong.', 'err');
+
+      $('fetchBtn').disabled = true;
+      $('fetchVerdict').className = 'verdict';
+      $('fetchResult').textContent = '// menunggu…';
+      setStatus('fetchStatus', '<span class="spin"></span>Fetching' + (autoSession ? ' (auto session)…' : '…'));
+
+      try {
+        const r = await apiFetch('/api/fetch', {
+          method: 'POST',
+          body: JSON.stringify({ url, method: $('fetchMethod').value, autoSession })
+        });
+        const d = r.data;
+        const isChallenge = typeof d.body === 'string' && /just a moment|cf_chl_opt/i.test(d.body);
+        showJson('fetchResult', {
+          status: d.status,
+          challengeDetected: isChallenge,
+          bodyLength: typeof d.body === 'string' ? d.body.length : 0,
+          bodyPreview: typeof d.body === 'string' ? d.body.slice(0, 500) : d.body,
+          fromCache: d.fromCache,
+          retried: d.retried,
+        });
+        const ok = !isChallenge && d.status === 200;
+        setVerdict('fetchVerdict', ok,
+          ok ? `HTTP ${d.status} — konten asli diterima! fromCache=${d.fromCache} retried=${d.retried}`
+             : `HTTP ${d.status}${isChallenge ? ' — challenge page terdeteksi' : ''}`
+        );
+        setStatus('fetchStatus', `HTTP ${d.status}`, ok ? 'ok' : 'err');
+        await refreshBadges();
+      } catch (err) {
+        setStatus('fetchStatus', err?.error?.message || 'Gagal', 'err');
+        showJson('fetchResult', err);
+      }
+      $('fetchBtn').disabled = false;
+    });
+
+    // PAGE SOURCE
+    $('srcBtn').addEventListener('click', async () => {
+      const url = $('srcUrl').value.trim();
+      if (!url) return setStatus('srcStatus', 'URL kosong.', 'err');
+
+      $('srcBtn').disabled = true;
+      $('srcVerdict').className = 'verdict';
+      $('srcMeta').textContent = '// menunggu…';
+      $('srcHtml').textContent = '// menunggu…';
+      setStatus('srcStatus', '<span class="spin"></span>patchright bypass + ambil HTML…');
+
+      const t0 = Date.now();
+      try {
+        const r = await apiFetch('/api/source', { method: 'POST', body: JSON.stringify({ url }) });
+        const d = r.data;
+        const html = d.html || '';
+        const isChallenge = /just a moment|cf_chl_opt/i.test(html);
+        const secs = ((Date.now() - t0) / 1000).toFixed(1);
+
+        showJson('srcMeta', {
+          title: d.title,
+          solveTimeMs: d.solveTimeMs,
+          htmlLength: html.length,
+          cookies: d.cookies?.length,
+          userAgent: d.userAgent?.slice(0, 80),
+        });
+        $('srcHtml').textContent = html.slice(0, 500) + (html.length > 500 ? '\n…' : '');
+        setVerdict('srcVerdict', !isChallenge,
+          isChallenge
+            ? 'Solver balik halaman challenge.'
+            : `"${d.title}" — ${html.length} bytes, ${(d.solveTimeMs/1000).toFixed(1)}s`
+        );
+        setStatus('srcStatus', `Selesai ${secs}s`, 'ok');
+        await refreshBadges();
+      } catch (err) {
+        setStatus('srcStatus', err?.error?.message || 'Gagal', 'err');
+        showJson('srcMeta', err);
+      }
+      $('srcBtn').disabled = false;
+    });
+
+    // STATUS / HEALTH
+    $('statusBtn').addEventListener('click', async () => {
+      try { const r = await apiFetch('/api/status'); showJson('statusResult', r.data); await refreshBadges(); }
+      catch (err) { showJson('statusResult', err); }
+    });
+    $('healthBtn').addEventListener('click', async () => {
+      try { const r = await apiFetch('/api/health'); showJson('healthResult', r.data); }
+      catch (err) { showJson('healthResult', err); }
+    });
+
+    // TURNSTILE
+    const runTurnstile = async (mode) => {
+      const url = $('tsUrl').value.trim();
+      const sitekey = $('tsSitekey').value.trim();
+      if (!url) return setStatus('tsStatus', 'URL kosong.', 'err');
+      if (mode === 'min' && !sitekey) return setStatus('tsStatus', 'Sitekey wajib untuk mode Min.', 'err');
+
+      $('tsMinBtn').disabled = true;
+      $('tsMaxBtn').disabled = true;
+      $('tsVerdict').className = 'verdict';
+      $('tsResult').textContent = '// menunggu…';
+      $('tsTokenBox').style.display = 'none';
+
+      const label = mode === 'min' ? 'Min (~5-15 detik)' : 'Max (~10-30 detik)';
+      setStatus('tsStatus', `<span class="spin"></span>Solving Turnstile ${label}…`);
+
+      const t0 = Date.now();
+      try {
+        const endpoint = mode === 'min' ? '/api/turnstile/min' : '/api/turnstile/max';
+        const payload = mode === 'min' ? { url, sitekey } : { url };
+        const r = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) });
+        const d = r.data;
+        const secs = ((Date.now() - t0) / 1000).toFixed(1);
+
+        showJson('tsResult', {
+          mode: d.mode,
+          sitekey: d.sitekey,
+          tokenLength: d.token?.length,
+          solveTimeMs: d.solveTimeMs,
+          cookies: d.cookies?.length ?? 0,
+        });
+
+        const ok = d.token && d.token.length > 20;
+        setVerdict('tsVerdict', ok,
+          ok ? `Token didapat! Length: ${d.token.length} chars · ${(d.solveTimeMs/1000).toFixed(1)}s`
+             : 'Token tidak valid atau terlalu pendek'
+        );
+        setStatus('tsStatus', ok ? `Solved ${secs}s` : 'Gagal', ok ? 'ok' : 'err');
+
+        if (ok) {
+          $('tsTokenValue').value = d.token;
+          $('tsTokenBox').style.display = 'block';
+        }
+        await refreshBadges();
+      } catch (err) {
+        setStatus('tsStatus', err?.error?.message || 'Gagal', 'err');
+        showJson('tsResult', err);
+      }
+      $('tsMinBtn').disabled = false;
+      $('tsMaxBtn').disabled = false;
+    };
+
+    $('tsMinBtn').addEventListener('click', () => runTurnstile('min'));
+    $('tsMaxBtn').addEventListener('click', () => runTurnstile('max'));
+
+    // Auto-load on page open
+    apiFetch('/api/status').then(r => showJson('statusResult', r.data)).catch(() => {});
+    apiFetch('/api/health').then(r => showJson('healthResult', r.data)).catch(() => {});
+  </script>
+</body>
+</html>

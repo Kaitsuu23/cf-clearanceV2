@@ -1,0 +1,33 @@
+{
+  "name": "cf-clearance-api-v2",
+  "version": "2.0.0",
+  "description": "Cloudflare WAF bypass REST API — patchright (undetected Playwright) + undici, no external solver dependency.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "install:browser": "npx patchright install chromium"
+  },
+  "keywords": [
+    "cloudflare",
+    "bypass",
+    "waf",
+    "playwright",
+    "patchright",
+    "cf_clearance"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "cycletls": "^2.0.5",
+    "cycletls": "^1.0.27",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "patchright": "^1.52.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

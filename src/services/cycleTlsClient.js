@@ -1,0 +1,165 @@
+/**
+ * CycleTLS wrapper — kirim HTTP request dengan TLS fingerprint Chrome.
+ *
+ * CF tidak hanya cek cookie, tapi juga:
+ *  1. TLS fingerprint (JA3) — harus mirip Chrome, bukan curl/Python/Node.js default
+ *  2. User-Agent — harus match persis dengan UA yang dipakai saat bypass
+ *  3. Header CF hints (sec-ch-ua, sec-ch-ua-platform, dll)
+ *
+ * JA3 diambil dari Chrome versi terbaru (match dengan Chromium patchright).
+ */
+import initCycleTLS from 'cycletls';
+import { AppError } from '../utils/AppError.js';
+import { logger } from '../utils/logger.js';
+
+// Chrome 120+ JA3
+const CHROME_JA3 =
+  '772,4865-4866-4867-49195-49199-49196-49200-52393-52392-49171-49172-156-157-47-53,0-23-65281-10-11-35-16-5-13-18-51-45-43-27-17513,29-23-24,0';
+
+let cycleTlsInstance = null;
+let initPromise = null;
+
+const getInstance = async () => {
+  if (cycleTlsInstance) return cycleTlsInstance;
+  if (initPromise) return initPromise;
+
+  initPromise = initCycleTLS()
+    .then((instance) => {
+      cycleTlsInstance = instance;
+      initPromise = null;
+      logger.info('CycleTLS instance ready');
+      return instance;
+    })
+    .catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+
+  return initPromise;
+};
+
+/**
+ * Build CF-compatible headers dari userAgent string.
+ */
+const buildCfHeaders = (userAgent = '', extraHeaders = {}) => {
+  const chromeMatch = userAgent.match(/Chrome\/([\d.]+)/);
+  const chromeVersion = chromeMatch ? chromeMatch[1].split('.')[0] : '120';
+  const fullVersion = chromeMatch ? chromeMatch[1] : '120.0.0.0';
+
+  const isLinux = userAgent.includes('Linux') && !userAgent.includes('Android');
+  const isWin = userAgent.includes('Windows');
+  const isMac = userAgent.includes('Macintosh');
+  const platform = isWin ? '"Windows"' : isMac ? '"macOS"' : '"Linux"';
+  const platformVersion = isWin ? '"10.0.0"' : isMac ? '"13.0.0"' : '"6.5.0"';
+  const arch = isLinux ? '"x86"' : '"x86"';
+
+  const headers = {
+    'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
+    'accept-language': 'en-US,en;q=0.9',
+    'accept-encoding': 'gzip, deflate, br',
+    'cache-control': 'max-age=0',
+    'sec-ch-ua': `"Chromium";v="${chromeVersion}", "Google Chrome";v="${chromeVersion}", "Not-A.Brand";v="99"`,
+    'sec-ch-ua-arch': arch,
+    'sec-ch-ua-bitness': '"64"',
+    'sec-ch-ua-full-version': `"${fullVersion}"`,
+    'sec-ch-ua-full-version-list': `"Chromium";v="${fullVersion}", "Google Chrome";v="${fullVersion}", "Not-A.Brand";v="99.0.0.0"`,
+    'sec-ch-ua-mobile': '?0',
+    'sec-ch-ua-model': '""',
+    'sec-ch-ua-platform': platform,
+    'sec-ch-ua-platform-version': platformVersion,
+    'sec-fetch-dest': 'document',
+    'sec-fetch-mode': 'navigate',
+    'sec-fetch-site': 'none',
+    'sec-fetch-user': '?1',
+    'upgrade-insecure-requests': '1',
+    ...extraHeaders,
+  };
+
+  // Hapus pseudo-headers HTTP/2
+  for (const key of [':authority', ':method', ':path', ':scheme', 'content-length']) {
+    delete headers[key];
+  }
+
+  return headers;
+};
+
+/**
+ * Kirim HTTP request pakai session cookies + TLS fingerprint Chrome.
+ *
+ * @param {string} url
+ * @param {object} opts
+ * @param {Array<{name: string, value: string}>} [opts.cookies]
+ * @param {Record<string, string>} [opts.headers]
+ * @param {string} [opts.userAgent]
+ * @param {'get'|'post'|'put'|'delete'|'patch'} [opts.method]
+ * @param {string|object} [opts.body]
+ * @param {string} [opts.ja3]
+ */
+export const fetchWithSession = async (url, {
+  cookies = [],
+  headers = {},
+  userAgent = '',
+  method = 'get',
+  body = '',
+  ja3 = CHROME_JA3,
+} = {}) => {
+  const cycleTLS = await getInstance();
+
+  const cookieHeader = cookies
+    .filter((c) => c.name && c.value !== undefined)
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ');
+
+  const mergedHeaders = buildCfHeaders(userAgent, {
+    ...headers,
+    ...(cookieHeader ? { cookie: cookieHeader } : {}),
+  });
+
+  logger.info('CycleTLS fetch', {
+    url,
+    method,
+    cookieCount: cookies.length,
+    hasCfClearance: cookies.some((c) => c.name === 'cf_clearance'),
+    userAgent: userAgent.slice(0, 60),
+  });
+
+  const options = {
+    ja3,
+    userAgent: userAgent || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    headers: mergedHeaders,
+    body: typeof body === 'object' ? JSON.stringify(body) : (body || ''),
+  };
+
+  let response;
+  try {
+    response = await cycleTLS(url, options, method);
+  } catch (err) {
+    throw new AppError(
+      `CycleTLS request to ${url} failed: ${err.message}`,
+      502,
+      'CYCLETLS_REQUEST_FAILED'
+    );
+  }
+
+  logger.info('CycleTLS request complete', { url, status: response.status });
+
+  if (response.status === 0) {
+    logger.warn('CycleTLS returned status 0 (network/TLS/redirect error)', {
+      url,
+      bodyPreview: typeof response.body === 'string' ? response.body.slice(0, 200) : '',
+    });
+  }
+
+  return {
+    status: response.status,
+    body: response.body,
+    headers: response.headers || {},
+  };
+};
+
+export const exitCycleTLS = async () => {
+  if (cycleTlsInstance) {
+    await cycleTlsInstance.exit().catch(() => {});
+    cycleTlsInstance = null;
+  }
+};
