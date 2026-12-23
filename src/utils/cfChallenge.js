@@ -29,6 +29,43 @@ export const isChallengeUrl = (url = '') =>
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * Klik widget Turnstile Cloudflare kalau ada di halaman.
+ *
+ * Di IP datacenter/VPS, CF sering menampilkan Turnstile interaktif
+ * ("Verifying..." -> checkbox). Tanpa klik, challenge tidak pernah selesai.
+ * Aman dipanggil berulang: hanya klik iframe challenges.cloudflare.com yang
+ * terlihat, dan error diabaikan.
+ *
+ * @param {import('patchright').Page} page
+ * @returns {Promise<boolean>} true kalau ada klik yang dilakukan
+ */
+export const clickTurnstileWidget = async (page) => {
+  try {
+    const iframes = await page.$$('iframe');
+    for (const iframe of iframes) {
+      const src = await iframe.getAttribute('src').catch(() => '');
+      if (!src || (!src.includes('challenges.cloudflare.com') && !src.includes('turnstile'))) {
+        continue;
+      }
+
+      const box = await iframe.boundingBox().catch(() => null);
+      if (!box || box.width < 100 || box.height < 30) continue;
+
+      // Area checkbox ada di sisi kiri widget; kasih jitter sedikit biar natural.
+      const jitterX = Math.floor(Math.random() * 6) - 3;
+      const jitterY = Math.floor(Math.random() * 4) - 2;
+      const x = box.x + 30 + jitterX;
+      const y = box.y + box.height / 2 + jitterY;
+      await page.mouse.click(x, y);
+      return true;
+    }
+  } catch {
+    // page mungkin sedang navigasi / iframe hilang — abaikan
+  }
+  return false;
+};
+
+/**
  * Tunggu sampai Cloudflare challenge selesai.
  *
  * Di Playwright: cookies tersimpan di BrowserContext, bukan Page.
@@ -49,6 +86,7 @@ export const waitForChallengeClear = async (page, timeoutMs, {
 } = {}) => {
   const deadline = Date.now() + timeoutMs;
   let lastTitle = '';
+  let lastClickAt = 0;
 
   const probe = async () => {
     let cookies;
@@ -88,6 +126,13 @@ export const waitForChallengeClear = async (page, timeoutMs, {
     if (snap.hasCfClearance) {
       if (settleMs > 0) await sleep(settleMs);
       return { cleared: true, hasCfClearance: true, title: snap.title || lastTitle };
+    }
+
+    // Belum dapat cookie → coba klik widget Turnstile tiap ~1 detik.
+    // Di VPS/datacenter IP, widget ini interaktif dan tidak selesai tanpa klik.
+    if (Date.now() - lastClickAt >= 1000) {
+      lastClickAt = Date.now();
+      await clickTurnstileWidget(page);
     }
 
     const urlOk = !isChallengeUrl(snap.currentUrl || '');

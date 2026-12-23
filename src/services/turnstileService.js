@@ -21,7 +21,7 @@ import { acquirePage } from '../utils/browserPool.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 import { logger } from '../utils/logger.js';
-import { isChallengeTitle, waitForChallengeClear, sleep } from '../utils/cfChallenge.js';
+import { isChallengeTitle, waitForChallengeClear, sleep, clickTurnstileWidget } from '../utils/cfChallenge.js';
 
 const TURNSTILE_TIMEOUT_MS = env.bypassTimeoutMs;
 const POLL_MS = env.solverPollMs;
@@ -81,12 +81,18 @@ const readToken = (page) =>
 
 const waitForToken = async (page, timeoutMs, getNetworkToken = null) => {
   const deadline = Date.now() + timeoutMs;
+  let lastClickAt = 0;
   while (Date.now() < deadline) {
     const netToken = getNetworkToken?.();
     if (netToken) return { token: netToken, sitekey: null };
 
     const result = await readToken(page);
     if (result?.token) return result;
+
+    if (Date.now() - lastClickAt >= 1000) {
+      lastClickAt = Date.now();
+      await clickTurnstileWidget(page);
+    }
 
     await sleep(POLL_MS);
   }
