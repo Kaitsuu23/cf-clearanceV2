@@ -141,7 +141,12 @@ export const fetchWithSession = async (url, {
   const cycleTLS = await getInstance();
 
   const cookieHeader = cookies
-    .filter((c) => c.name && c.value !== undefined)
+    .filter((c) => {
+      if (!c.name || c.value === undefined) return false;
+      // Skip partitioned cookies (CHIPS) — tidak valid untuk request lintas domain
+      if (c._crHasCrossSiteAncestor) return false;
+      return true;
+    })
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
 
