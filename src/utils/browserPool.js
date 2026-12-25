@@ -143,9 +143,6 @@ export const acquirePage = async ({ blockResources = env.blockResources } = {}) 
     // BrowserContext incognito baru — isolasi penuh per request
     context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
-      // Spoof UA ke Windows supaya konsisten di semua platform.
-      // CF lebih mempercayai UA Windows daripada Linux dari datacenter IP.
-      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     });
     page = await context.newPage();
   } catch (err) {
