@@ -12,7 +12,7 @@ module.exports = {
       max_memory_restart: '600M',
       env: {
         NODE_ENV: 'production',
-        PORT: '3003',
+        PORT: '3001',
         APP_NAME: 'cf-clearance-api',
         RATE_LIMIT_WINDOW_MS: '60000',
         RATE_LIMIT_MAX: '200',

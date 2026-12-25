@@ -74,12 +74,18 @@ const buildCfHeaders = (userAgent = '', extraHeaders = {}) => {
     'sec-fetch-site': 'none',
     'sec-fetch-user': '?1',
     'upgrade-insecure-requests': '1',
-    ...extraHeaders,
   };
 
-  // Hapus pseudo-headers HTTP/2
-  for (const key of [':authority', ':method', ':path', ':scheme', 'content-length']) {
-    delete headers[key];
+  // Merge extraHeaders tapi skip sec-fetch-* dan pseudo-headers —
+  // sec-fetch-* dari captured session bisa punya nilai yang salah konteks
+  const SKIP_HEADERS = new Set([
+    ':authority', ':method', ':path', ':scheme', 'content-length',
+    'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site', 'sec-fetch-user',
+  ]);
+  for (const [k, v] of Object.entries(extraHeaders)) {
+    if (!SKIP_HEADERS.has(k.toLowerCase())) {
+      headers[k.toLowerCase()] = v;
+    }
   }
 
   return headers;
