@@ -10,7 +10,7 @@ if (process.platform === 'linux' && !process.env.DISPLAY) {
   logger.info('DISPLAY not set, defaulting to :99');
 }
 
-const server = app.listen(env.port, '0.0.0.0', () => {
+const server = app.listen(env.port, () => {
   logger.info(`Server running on port ${env.port}`, { env: env.nodeEnv });
 });
 
