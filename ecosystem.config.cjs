@@ -3,6 +3,14 @@
 module.exports = {
   apps: [
     {
+      name: 'xvfb',
+      script: 'Xvfb',
+      args: ':99 -screen 0 1280x720x24 -ac',
+      interpreter: 'none',
+      autorestart: true,
+      watch: false,
+    },
+    {
       name: 'cf-clearance-v2',
       script: 'src/server.js',
       cwd: '/home/andhika/cf-clearanceV2',
