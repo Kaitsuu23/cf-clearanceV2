@@ -1,11 +1,5 @@
 /**
  * Shared Cloudflare challenge detection + clearance waiting.
- *
- * Dipakai oleh bypassService (WAF) dan turnstileService.
- * API Playwright (patchright) berbeda dengan Puppeteer:
- *  - page.cookies() → context.cookies()
- *  - page.title()   → page.title() (sama)
- *  - page.url()     → page.url() (sama)
  */
 
 export const CF_CHALLENGE_PATTERNS = [
@@ -29,15 +23,8 @@ export const isChallengeUrl = (url = '') =>
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Klik widget Turnstile Cloudflare kalau ada di halaman.
- *
- * Di IP datacenter/VPS, CF sering menampilkan Turnstile interaktif
- * ("Verifying..." -> checkbox). Tanpa klik, challenge tidak pernah selesai.
- * Aman dipanggil berulang: hanya klik iframe challenges.cloudflare.com yang
- * terlihat, dan error diabaikan.
- *
- * @param {import('patchright').Page} page
- * @returns {Promise<boolean>} true kalau ada klik yang dilakukan
+ * Klik widget Turnstile kalau ada.
+ * Di IP datacenter/VPS, CF sering menampilkan checkbox interaktif.
  */
 export const clickTurnstileWidget = async (page) => {
   try {
@@ -47,37 +34,29 @@ export const clickTurnstileWidget = async (page) => {
       if (!src || (!src.includes('challenges.cloudflare.com') && !src.includes('turnstile'))) {
         continue;
       }
-
       const box = await iframe.boundingBox().catch(() => null);
       if (!box || box.width < 100 || box.height < 30) continue;
 
-      // Area checkbox ada di sisi kiri widget; kasih jitter sedikit biar natural.
       const jitterX = Math.floor(Math.random() * 6) - 3;
       const jitterY = Math.floor(Math.random() * 4) - 2;
-      const x = box.x + 30 + jitterX;
-      const y = box.y + box.height / 2 + jitterY;
-      await page.mouse.click(x, y);
+      await page.mouse.click(box.x + 30 + jitterX, box.y + box.height / 2 + jitterY);
       return true;
     }
-  } catch {
-    // page mungkin sedang navigasi / iframe hilang — abaikan
-  }
+  } catch { /* ignore */ }
   return false;
 };
 
 /**
  * Tunggu sampai Cloudflare challenge selesai.
  *
- * Di Playwright: cookies tersimpan di BrowserContext, bukan Page.
- * Tiap Page punya akses ke context.cookies(url) atau context.cookies().
+ * Clear bila SEMUA kondisi terpenuhi:
+ *   1. cookie cf_clearance sudah ada (kalau requireCookie=true)
+ *   2. URL bukan challenge path
+ *   3. title bukan challenge title
  *
- * @param {import('patchright').Page} page
- * @param {number} timeoutMs
- * @param {object} [opts]
- * @param {number} [opts.pollMs=250]
- * @param {number} [opts.settleMs=0]
- * @param {boolean} [opts.requireCookie=true]
- * @returns {Promise<{cleared: boolean, hasCfClearance: boolean, title: string}>}
+ * Di VPS/datacenter: CF kadang set cookie tapi halaman masih di challenge
+ * page (~1-3 detik sebelum redirect). Jangan return begitu cookie ada —
+ * tunggu title dan URL juga bersih.
  */
 export const waitForChallengeClear = async (page, timeoutMs, {
   pollMs = 250,
@@ -91,16 +70,12 @@ export const waitForChallengeClear = async (page, timeoutMs, {
   const probe = async () => {
     let cookies;
     try {
-      // Playwright: cookies ada di context, bukan page
       cookies = await page.context().cookies();
     } catch {
       return null;
     }
 
     const hasCfClearance = cookies.some((c) => c.name === 'cf_clearance');
-    if (requireCookie && !hasCfClearance) {
-      return { hasCfClearance, title: null, currentUrl: null };
-    }
 
     try {
       const [title, currentUrl] = await Promise.all([
@@ -121,33 +96,35 @@ export const waitForChallengeClear = async (page, timeoutMs, {
 
     if (snap.title !== null) lastTitle = snap.title;
 
-    // cf_clearance sudah ada → langsung cleared.
-    // CF kadang kasih cookie lalu loop challenge lagi — kita tidak ikut loop.
-    if (snap.hasCfClearance) {
-      if (settleMs > 0) await sleep(settleMs);
-      return { cleared: true, hasCfClearance: true, title: snap.title || lastTitle };
-    }
-
-    // Belum dapat cookie → coba klik widget Turnstile tiap ~1 detik.
-    // Di VPS/datacenter IP, widget ini interaktif dan tidak selesai tanpa klik.
-    if (Date.now() - lastClickAt >= 1000) {
-      lastClickAt = Date.now();
-      await clickTurnstileWidget(page);
-    }
-
     const urlOk = !isChallengeUrl(snap.currentUrl || '');
     const titleOk = !isChallengeTitle(snap.title || '');
-    if (!requireCookie && urlOk && titleOk) {
+    const cookieOk = snap.hasCfClearance || !requireCookie;
+
+    // Semua kondisi harus terpenuhi — termasuk title bersih
+    // supaya tidak return di saat cookie ada tapi halaman masih challenge
+    if (cookieOk && urlOk && titleOk) {
       if (settleMs > 0) await sleep(settleMs);
-      return { cleared: true, hasCfClearance: false, title: snap.title || lastTitle };
+      return { cleared: true, hasCfClearance: snap.hasCfClearance, title: snap.title || lastTitle };
+    }
+
+    // Belum dapat cookie → coba klik widget Turnstile tiap ~1 detik
+    if (!snap.hasCfClearance && Date.now() - lastClickAt >= 1000) {
+      lastClickAt = Date.now();
+      await clickTurnstileWidget(page);
     }
   }
 
   // Final probe
   try {
     const cookies = await page.context().cookies();
-    if (cookies.some((c) => c.name === 'cf_clearance') || !requireCookie) {
-      return { cleared: true, hasCfClearance: true, title: lastTitle };
+    const title = await page.title().catch(() => '');
+    const url = page.url();
+    if (
+      (cookies.some((c) => c.name === 'cf_clearance') || !requireCookie) &&
+      !isChallengeTitle(title) &&
+      !isChallengeUrl(url)
+    ) {
+      return { cleared: true, hasCfClearance: true, title };
     }
   } catch { /* ignore */ }
 
