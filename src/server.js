@@ -4,6 +4,13 @@ import { logger } from './utils/logger.js';
 import { closeBrowser } from './utils/browserPool.js';
 import { exitCycleTLS } from './services/cycleTlsClient.js';
 
+// Di Linux, pastikan DISPLAY tersedia untuk browser non-headless.
+// PM2 daemon tidak inherit env shell, jadi set manual kalau belum ada.
+if (process.platform === 'linux' && !process.env.DISPLAY) {
+  process.env.DISPLAY = ':99';
+  logger.info('DISPLAY not set, defaulting to :99');
+}
+
 const server = app.listen(env.port, () => {
   logger.info(`Server running on port ${env.port}`, { env: env.nodeEnv });
 });
